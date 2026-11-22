@@ -99,6 +99,25 @@ claude mcp add announce-check -- node /path/to/announce-check/server.mjs
 
 Copy `skill/SKILL.md` into your project's `.claude/skills/fix-announcements/`.
 
+## Screen readers vs. AI agents
+
+AI agents read the accessibility tree too, so do silent messages break them?
+Mostly not, and that's the point. `npm run compare` runs the same pages
+through three readers ([READERS.md](READERS.md)):
+
+| Page | Screen reader user | Agent, full snapshot | Agent, controls only |
+| --- | --- | --- | --- |
+| Checkout error, linked to field (like the real store) | misses it | gets it | gets it |
+| Checkout error, not linked | misses it | gets it | misses it |
+| Red border only | misses it | misses it | misses it |
+| AI chat, only product cards live (like the real store) | misses it | gets it | misses it |
+| Clearly announcer (checkout) | gets it | gets it | gets it |
+
+Agents reread the page after every step, so they see text a screen reader
+user never hears. A check built for agents, or for the accessibility tree, can
+pass a page that is silent for blind users. Different readers fail in
+different places and need different checks.
+
 ## Tools
 
 | Tool | What it does |

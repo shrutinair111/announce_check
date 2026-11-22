@@ -16,7 +16,8 @@
     "setup:voiceover": "npx @guidepup/setup setup && npx @guidepup/setup install",
     "demo:voiceover": "node demo.mjs --voiceover",
     "demo:reset": "cp demo/checkout.original.html demo/checkout.html",
-    "journey": "node examples/journey.mjs"
+    "journey": "node examples/journey.mjs",
+    "compare": "node compare.mjs"
   },
   "dependencies": {
     "@guidepup/guidepup": "^0.40.0",
