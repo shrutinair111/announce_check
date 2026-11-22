@@ -1,0 +1,27 @@
+{
+  "name": "announce-check",
+  "version": "0.1.0",
+  "description": "An MCP server and agent skill that checks what a screen reader actually announces when content changes, and fixes it with the Clearly announcer.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "announce-check": "server.mjs"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "calibrate": "node calibrate.mjs",
+    "demo": "node demo.mjs",
+    "test": "node test/rules.test.mjs",
+    "setup": "npx playwright install webkit chromium",
+    "setup:voiceover": "npx @guidepup/setup setup && npx @guidepup/setup install",
+    "demo:voiceover": "node demo.mjs --voiceover",
+    "demo:reset": "cp demo/checkout.original.html demo/checkout.html",
+    "journey": "node examples/journey.mjs"
+  },
+  "dependencies": {
+    "@guidepup/guidepup": "^0.40.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "playwright": "^1.65.1",
+    "zod": "^4.6.7"
+  }
+}

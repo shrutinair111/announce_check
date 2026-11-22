@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopping assistant test page</title>
+<!--
+  A fake AI shopping assistant, used as a test target for check.mjs.
+  Same chat, four ways of telling (or not telling) screen readers about the answer.
+  Pick one with ?mode=silent | flood | products | clearly
+
+    silent    No live region. A screen reader says nothing when the answer arrives.
+    flood     The whole chat is a live region and text arrives word by word,
+              so a screen reader reads every fragment.
+    products  Only the product carousels are live regions, and old carousels redraw
+              when a new answer arrives. A screen reader reads product buttons
+              (including the previous answer's) instead of the answer.
+              This copies a pattern seen on a real store's assistant.
+    clearly-v1  (calibration only) First try: set the status text once per finished
+              sentence, region made live by script. Real VoiceOver missed the first
+              or last sentence.
+    clearly-v2  (calibration only) Second try: a timed queue that clears the region,
+              then sets it 50 ms later. Real VoiceOver announced nothing.
+    clearly   Uses Clearly's announcer: a status region that exists from page load.
+              It says "Generating answer." on send, then once the answer is done,
+              "Answer ready." plus the full answer and the product count, in one
+              message. Esc (or the Stop button) stops it and says "Stopped."
+
+  The answers and product names are invented. No real store or AI is involved.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1f2937; background: #faf7f2; }
+  main { max-width: 720px; margin: 32px auto; padding: 0 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .note { color: #6b7280; font-size: 13px; margin: 0 0 20px; }
+  .log { display: flex; flex-direction: column; gap: 12px; min-height: 200px; padding: 16px; background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; line-height: 1.45; }
+  .user { align-self: flex-end; background: #1f2937; color: #fff; }
+  .bot { align-self: flex-start; background: #f3f4f6; }
+  .carousel { display: flex; gap: 8px; flex-wrap: wrap; }
+  .product { padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+  form { display: flex; gap: 8px; margin-top: 12px; }
+  input { flex: 1; padding: 12px 16px; border: 1px solid #9ca3af; border-radius: 999px; font: inherit; }
+  button[type="submit"], #stop { padding: 12px 18px; border-radius: 999px; border: none; background: #1f2937; color: #fff; font: inherit; cursor: pointer; }
+  #stop { background: #b91c1c; }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body data-streaming="false">
+<main>
+  <h1>Shopping assistant</h1>
+  <p class="note">Test page for the chat accessibility checker. Mode: <strong id="mode-label"></strong>. Fake store, canned answers.</p>
+
+  <div id="log" class="log"></div>
+
+  <!-- Clearly's live region: in the page from the start (only written to in "clearly" mode) -->
+  <div id="sr-status" class="sr-only"></div>
+
+  <form id="form">
+    <label for="q" class="sr-only">Ask about styles, fit, or fabric</label>
+    <input id="q" placeholder="Ask about styles, fit, or fabric" autocomplete="off">
+    <button type="submit">Send</button>
+    <button type="button" id="stop" hidden>Stop</button>
+  </form>
+</main>
+
+<script>
+  const MODES = ["silent", "flood", "products", "clearly", "clearly-v1", "clearly-v2"];
+  const mode = MODES.includes(new URLSearchParams(location.search).get("mode"))
+    ? new URLSearchParams(location.search).get("mode") : "silent";
+  document.getElementById("mode-label").textContent = mode;
+
+  const log = document.getElementById("log");
+  const srStatus = document.getElementById("sr-status");
+  const form = document.getElementById("form");
+  const input = document.getElementById("q");
+  const stopBtn = document.getElementById("stop");
+  // Clearly (v3) has the region in the markup from the start. Done here at
+  // parse time so it is the same as writing it in the HTML.
+  if (mode === "clearly") { srStatus.setAttribute("role", "status"); srStatus.setAttribute("aria-live", "polite"); }
+
+  // --- Set up the mode ---
+  if (mode === "flood") {
+    // The whole conversation is a live region: every word added gets announced
+    log.setAttribute("role", "log");
+    log.setAttribute("aria-live", "polite");
+  }
+
+  // Canned answers (invented products), used in turn
+  const ANSWERS = [
+    {
+      text: "Here are strong men's tops for weightlifting. The Aero Tech Tee is the most breathable pick. For more range of motion, try a sleeveless option like the Lift Tank.",
+      products: ["Aero Tech Tee", "Lift Tank", "Ridge Training Tee", "Coast Performance Crew"],
+    },
+    {
+      text: "For running, look for light shorts with a liner. The Stride Short is the most popular. The Harbor Short works for both running and everyday wear.",
+      products: ["Stride Short Lined", "Harbor Short", "Tempo Short Unlined", "Trail Short"],
+    },
+  ];
+  let turn = 0;
+  let timer = null;
+
+  function addMessage(cls, text) {
+    const div = document.createElement("div");
+    div.className = "msg " + cls;
+    div.textContent = text;
+    log.appendChild(div);
+    return div;
+  }
+
+  // A row of "Quick shop" buttons, like a product carousel
+  function renderCarousel(container, products) {
+    container.textContent = "";
+    for (const p of products) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "product";
+      b.textContent = "Quick shop " + p;
+      container.appendChild(b);
+    }
+  }
+
+  function addCarousel(products) {
+    const c = document.createElement("div");
+    c.className = "carousel";
+    c.dataset.products = products.join("|");
+    if (mode === "products") c.setAttribute("aria-live", "polite"); // the bug: cards are live, text isn't
+    log.appendChild(c);
+    renderCarousel(c, products);
+  }
+
+  // --- Clearly's announcer (same code as src/App.tsx in the Clearly repo) ---
+  // One polite status region that is in the page from the start. To announce,
+  // empty it, then set the new message 100 ms later, so even a repeated
+  // message counts as a change.
+  //
+  // Like Clearly's default mode, it announces milestones, not the stream:
+  //   on send:    "Generating answer."
+  //   after 5 s:  "Still working."  (only if it's slow)
+  //   when done:  "Answer ready." + the answer + how many products appeared
+  // One message per moment means nothing gets cut off mid-sentence.
+  let announceTimer = null;
+  let stillWorkingTimer = null;
+
+  function announce(message) {
+    if (mode !== "clearly") return;
+    clearTimeout(announceTimer);
+    srStatus.textContent = "";
+    announceTimer = setTimeout(() => { srStatus.textContent = message; }, 100);
+  }
+
+  // --- Old versions, kept only to calibrate the checker against real VoiceOver ---
+  if (mode === "clearly-v1" || mode === "clearly-v2") {
+    window.addEventListener("load", () => srStatus.setAttribute("role", "status"));
+  }
+  // v1: set the text once per sentence
+  function announceV1(text) { srStatus.textContent = text; }
+  // v2: a timed queue (clear, then set 50 ms later, wait for it to be spoken)
+  const v2 = { queue: [], busy: false, notBefore: 0, timer: null };
+  function announceV2(text) { v2.queue.push(text); if (!v2.busy) drainV2(); }
+  function drainV2() {
+    clearTimeout(v2.timer);
+    const wait = v2.notBefore - Date.now();
+    if (wait > 0) { v2.busy = true; v2.timer = setTimeout(drainV2, wait); return; }
+    const next = v2.queue.shift();
+    if (next === undefined) { v2.busy = false; return; }
+    v2.busy = true;
+    srStatus.textContent = "";
+    v2.timer = setTimeout(() => {
+      srStatus.textContent = next;
+      v2.timer = setTimeout(drainV2, next.split(/\s+/).length * 340 + 600);
+    }, 50);
+  }
+
+  function finish(stopped) {
+    clearInterval(timer);
+    clearTimeout(stillWorkingTimer);
+    timer = null;
+    document.body.dataset.streaming = "false";
+    stopBtn.hidden = true;
+    if (stopped) announce("Stopped.");
+  }
+
+  function stopAll() {
+    if (timer) finish(true);
+  }
+
+  function respond(question) {
+    // Pick the answer that matches the question (shorts/running vs. tops),
+    // otherwise take turns
+    const q = question.toLowerCase();
+    const answer = /short|run/.test(q) ? ANSWERS[1] : /top|tee|shirt|lift/.test(q) ? ANSWERS[0] : ANSWERS[turn % ANSWERS.length];
+    turn++;
+    addMessage("user", question);
+
+    // The products bug: every old carousel redraws, so its buttons get re-announced
+    if (mode === "products") {
+      document.querySelectorAll(".carousel").forEach((c) => renderCarousel(c, c.dataset.products.split("|")));
+    }
+
+    const bubble = addMessage("bot", "");
+    const words = answer.text.split(" ");
+    let i = 0;
+    announce("Generating answer.");
+    let sentence = [], first = true;
+    if (mode === "clearly-v2") { v2.queue.length = 0; v2.notBefore = Date.now() + 1200; }
+    stillWorkingTimer = setTimeout(() => announce("Still working."), 5000);
+    document.body.dataset.streaming = "true";
+    stopBtn.hidden = false;
+
+    // Stream the answer one word at a time, like an AI response
+    timer = setInterval(() => {
+      if (i >= words.length) {
+        finish(false);
+        addCarousel(answer.products);
+        announce(`Answer ready. ${answer.text} ${answer.products.length} products shown below.`);
+        if (mode === "clearly-v1") announceV1(`${answer.products.length} products shown below.`);
+        if (mode === "clearly-v2") announceV2(`${answer.products.length} products shown below.`);
+        return;
+      }
+      const word = words[i++];
+      // Append a text node (not replace), so live regions see an addition
+      bubble.appendChild(document.createTextNode((bubble.textContent ? " " : "") + word));
+      sentence.push(word);
+      if (/[.!?]$/.test(word)) {
+        const line = (first ? "Assistant: " : "") + sentence.join(" ");
+        if (mode === "clearly-v1") announceV1(line);
+        if (mode === "clearly-v2") announceV2(line);
+        first = false; sentence = [];
+      }
+    }, 70);
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = input.value.trim();
+    if (!q || timer) return;
+    input.value = "";
+    respond(q);
+  });
+
+  // Stop: button or Esc. (Clearly announces "Stopped."; the other modes just stop.)
+  stopBtn.addEventListener("click", () => { stopAll(); input.focus(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && timer) stopAll();
+  });
+</script>
+</body>
+</html>

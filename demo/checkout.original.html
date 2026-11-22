@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout</title>
+<!-- Demo store checkout. Invented store. This is the page the agent fixes. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1f2937; background: #faf7f2; }
+  main { max-width: 480px; margin: 40px auto; padding: 0 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .note { color: #6b7280; font-size: 13px; margin: 0 0 20px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 20px; }
+  .row { display: flex; justify-content: space-between; padding: 6px 0; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  .field { display: flex; gap: 8px; }
+  input { flex: 1; padding: 10px 14px; border: 1px solid #9ca3af; border-radius: 10px; font: inherit; }
+  input[aria-invalid="true"] { border-color: #b91c1c; }
+  button { padding: 10px 16px; border-radius: 10px; border: none; background: #1f2937; color: #fff; font: inherit; cursor: pointer; }
+  .error { color: #b91c1c; font-size: 14px; margin: 6px 0 0; min-height: 1.2em; }
+  .ok { color: #047857; }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Checkout</h1>
+  <p class="note">Demo store. Try any code; only WELCOME10 works.</p>
+
+  <div class="card">
+    <div class="row"><span>Lift Tank, size M</span><span>$58.00</span></div>
+    <div class="row"><strong>Total</strong><strong id="total">$58.00</strong></div>
+
+    <form id="discount-form" novalidate>
+      <label for="code">Discount code</label>
+      <div class="field">
+        <input id="code" autocomplete="off" aria-describedby="code-error">
+        <button type="submit" id="apply">Apply</button>
+      </div>
+      <p id="code-error" class="error"></p>
+    </form>
+  </div>
+
+</main>
+
+<script>
+  const form = document.getElementById("discount-form");
+  const code = document.getElementById("code");
+  const errorText = document.getElementById("code-error");
+  const total = document.getElementById("total");
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const value = code.value.trim().toUpperCase();
+    setTimeout(() => { // pretend to ask the server
+      if (value === "WELCOME10") {
+        code.removeAttribute("aria-invalid");
+        errorText.className = "error ok";
+        errorText.textContent = "WELCOME10 applied. You saved $5.80.";
+        total.textContent = "$52.20";
+        return;
+      }
+      code.setAttribute("aria-invalid", "true");
+      errorText.className = "error";
+      errorText.textContent = value
+        ? `The code ${value} isn't valid. Check the spelling or try another code.`
+        : "Enter a discount code first.";
+    }, 400);
+  });
+</script>
+</body>
+</html>

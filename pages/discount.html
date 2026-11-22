@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout: discount code</title>
+<!--
+  Test page: what happens when a discount code is wrong.
+  Based on a real store, where VoiceOver said nothing after pressing Apply.
+  The error was only heard if you moved back to the code field.
+
+  ?mode=broken      The error appears next to the field. No live region. Silent.
+  ?mode=naive-alert The usual quick fix: insert a new <div role="alert"> with the
+                    error inside it. Unreliable: some screen reader and browser
+                    pairs read a brand-new alert, others don't, because the
+                    region and its text arrive at the same moment.
+  ?mode=fixed       The Clearly announcer: one status region that exists from the
+                    start; empty it, then set the message 100 ms later.
+
+  Store, codes and prices are invented.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1f2937; background: #faf7f2; }
+  main { max-width: 480px; margin: 40px auto; padding: 0 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .note { color: #6b7280; font-size: 13px; margin: 0 0 20px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 20px; }
+  .row { display: flex; justify-content: space-between; padding: 6px 0; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  .field { display: flex; gap: 8px; }
+  input { flex: 1; padding: 10px 14px; border: 1px solid #9ca3af; border-radius: 10px; font: inherit; }
+  input[aria-invalid="true"] { border-color: #b91c1c; }
+  button { padding: 10px 16px; border-radius: 10px; border: none; background: #1f2937; color: #fff; font: inherit; cursor: pointer; }
+  .error { color: #b91c1c; font-size: 14px; margin: 6px 0 0; min-height: 1.2em; }
+  .ok { color: #047857; }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Checkout</h1>
+  <p class="note">Test page. Mode: <strong id="mode-label"></strong>. Try any code; only WELCOME10 works.</p>
+
+  <div class="card">
+    <div class="row"><span>Lift Tank, size M</span><span>$58.00</span></div>
+    <div class="row"><strong>Total</strong><strong id="total">$58.00</strong></div>
+
+    <form id="discount-form" novalidate>
+      <label for="code">Discount code</label>
+      <div class="field">
+        <input id="code" autocomplete="off" aria-describedby="code-error">
+        <button type="submit" id="apply">Apply</button>
+      </div>
+      <p id="code-error" class="error"></p>
+      <div id="alert-slot"></div>
+    </form>
+  </div>
+
+  <!-- The Clearly announcer's region. Only written to in "fixed" mode. -->
+  <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+</main>
+
+<script>
+  const MODES = ["broken", "naive-alert", "fixed"];
+  const q = new URLSearchParams(location.search).get("mode");
+  const mode = MODES.includes(q) ? q : "broken";
+  document.getElementById("mode-label").textContent = mode;
+
+  const form = document.getElementById("discount-form");
+  const code = document.getElementById("code");
+  const errorText = document.getElementById("code-error");
+  const alertSlot = document.getElementById("alert-slot");
+  const srStatus = document.getElementById("sr-status");
+  const total = document.getElementById("total");
+
+  // The Clearly announcer (same as Clearly's App.tsx)
+  let announceTimer = null;
+  function announce(message) {
+    clearTimeout(announceTimer);
+    srStatus.textContent = "";
+    announceTimer = setTimeout(() => { srStatus.textContent = message; }, 100);
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const value = code.value.trim().toUpperCase();
+    // Pretend to ask the server
+    setTimeout(() => {
+      alertSlot.textContent = "";
+      if (value === "WELCOME10") {
+        code.removeAttribute("aria-invalid");
+        errorText.textContent = "";
+        errorText.className = "error ok";
+        errorText.textContent = "WELCOME10 applied. You saved $5.80.";
+        total.textContent = "$52.20";
+        if (mode === "fixed") announce("WELCOME10 applied. You saved $5.80. New total $52.20.");
+        return;
+      }
+      const message = value
+        ? `The code ${value} isn't valid. Check the spelling or try another code.`
+        : "Enter a discount code first.";
+      code.setAttribute("aria-invalid", "true");
+      errorText.className = "error";
+
+      if (mode === "naive-alert") {
+        // The common quick fix: a brand new alert, created with the text already in it
+        const div = document.createElement("div");
+        div.setAttribute("role", "alert");
+        div.className = "error";
+        div.textContent = message;
+        alertSlot.appendChild(div);
+        return;
+      }
+      errorText.textContent = message;
+      if (mode === "fixed") announce(message);
+    }, 400);
+  });
+</script>
+</body>
+</html>
