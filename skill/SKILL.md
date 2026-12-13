@@ -39,6 +39,7 @@ Write down the verdict. Only "Heard" passes.
 - Keep the visible text where it is.
 - Don't create a new `role="alert"` with text already inside it. Don't announce
   streamed text word by word or sentence by sentence.
+- "Not reached" means a step couldn't run, so nothing is known about that message. Fix the steps (a wrong selector, a missing wait, a state that needs signing in) and check again. Never report it as a failure or as fixed.
 - Fix any "issue" lines too:
   - R6 (focus lost): before removing the focused element, move focus to
     something nearby (the next item, or the list's heading with

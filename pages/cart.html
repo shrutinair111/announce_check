@@ -12,6 +12,10 @@
                 to the page body (rule R6), and nothing is announced.
   ?mode=fixed   Before removing, focus moves to the cart heading, and the Clearly
                 announcer says what changed.
+  ?mode=late-focus  The item is removed at once (focus falls to the page for a moment),
+                a 600 ms "Removed" banner animates in, and only then does focus move to
+                the heading. A user ends up in the right place, so this is NOT an R6
+                failure. It tests that R6 waits for animations before deciding.
 
   Store, items and prices are invented.
 -->
@@ -39,12 +43,14 @@
     <li><span>Stride Short, size M</span><button type="button" class="remove" aria-label="Remove Stride Short">Remove</button></li>
   </ul>
 
-  <!-- The Clearly announcer's region. Only written to in "fixed" mode. -->
+  <p id="banner" aria-hidden="true"></p>
+
+  <!-- The Clearly announcer's region. Written to in "fixed" and "late-focus" modes. -->
   <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
 </main>
 
 <script>
-  const MODES = ["broken", "fixed"];
+  const MODES = ["broken", "fixed", "late-focus"];
   const q = new URLSearchParams(location.search).get("mode");
   const mode = MODES.includes(q) ? q : "broken";
   document.getElementById("mode-label").textContent = mode;
@@ -68,7 +74,14 @@
     if (mode === "fixed") title.focus(); // move focus BEFORE the button disappears
     item.remove();
     const left = document.querySelectorAll("#items li").length;
-    if (mode === "fixed") announce(`Removed ${name}. ${left} ${left === 1 ? "item" : "items"} left in your cart.`);
+    const message = `Removed ${name}. ${left} ${left === 1 ? "item" : "items"} left in your cart.`;
+    if (mode === "fixed") announce(message);
+    if (mode === "late-focus") {
+      const banner = document.getElementById("banner");
+      banner.textContent = "Removed";
+      banner.animate([{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: 600 })
+        .finished.then(() => { title.focus(); announce(message); });
+    }
   });
 </script>
 </body>

@@ -43,7 +43,7 @@ confirming fixes with a real screen reader, and every disagreement becomes a new
 | R3 | Text replaced again within 150 ms drops the earlier message | Last sentence lost |
 | R4 | Messages in the first second after pressing Enter in a field are at risk (VoiceOver is reading back what you typed) | First sentence lost |
 | R5 | Text added a few words at a time is read in fragments | Streaming chat as a live log |
-| R6 | Focus lost: the focused element is removed and focus falls to the page, so VoiceOver reads only the page title | Removing a cart item |
+| R6 | Focus lost: the focused element is removed and focus falls to the page, so VoiceOver reads only the page title. Waits for animations to finish first, since focus can pass through the page on its way somewhere real | Removing a cart item |
 | R7 | Unused announcer: an empty live region was ready the whole time, but the message appeared somewhere else | Discount error on a store that already had a status region |
 | R8 | Error not tied to its field: no field points to the error with `aria-describedby` or `aria-errormessage`, so going back to the field gives no reason | A new `role="alert"` added under a form |
 
@@ -57,7 +57,7 @@ explain it and say what to fix.
 ```bash
 npm install
 npm run setup          # downloads the browsers Playwright uses
-npm test               # 9 checks on 3 test pages: verdicts and R6 to R8 issues
+npm test               # 12 checks on 3 test pages: verdicts, R6 to R8 issues, and Not reached
 npm run calibrate      # rules engine vs. the real VoiceOver results
 npm run demo           # what a screen reader hears on the demo checkout
 ```
@@ -131,7 +131,7 @@ different places and need different checks.
 | Tool | What it does |
 | --- | --- |
 | `find_regions` | Lists live regions, places where text appears after an action but isn't live, and forms |
-| `check_announcements` | Runs a user's steps, returns "Heard", "Heard in fragments", "At risk", "Partly heard" or "Not heard", with every announcement and the rule behind it |
+| `check_announcements` | Runs a user's steps, returns "Heard", "Heard in fragments", "At risk", "Partly heard" or "Not heard", with every announcement, the rule behind it, and the steps that reached that state. If a step can't run, it returns "Not reached" instead, because a check that never got there says nothing about the page |
 | `get_announcer_fix` | The Clearly announcer (plain JS or React) and how to apply it |
 
 ## The fix

@@ -25,6 +25,11 @@ const cases = [
   ["discount fixed", { url: page("discount.html", "fixed"), steps: code("SAVE20"), expect: { text: ERR } }, "Heard", [], ["R7", "R8"]],
   ["cart broken", { url: page("cart.html", "broken"), steps: removeFirst, expect: { text: REMOVED } }, "Not heard", ["R6"]],
   ["cart fixed", { url: page("cart.html", "fixed"), steps: removeFirst, expect: { text: REMOVED } }, "Heard", [], ["R6"]],
+  // Focus is on the page for a moment during an animation, then lands on the heading: not R6
+  ["cart late focus", { url: page("cart.html", "late-focus"), steps: removeFirst, expect: { text: REMOVED } }, "Heard", [], ["R6"]],
+  // A step that can't run, or an expected element that never appears: the check didn't get there
+  ["missing step target", { url: page("discount.html", "fixed"), steps: [{ do: "click", target: "#does-not-exist", ms: 1500 }], expect: { text: ERR } }, "Not reached"],
+  ["missing expected element", { url: page("discount.html", "fixed"), steps: code("SAVE20"), expect: { selector: "#does-not-exist" } }, "Not reached"],
 ];
 
 let failed = 0;
