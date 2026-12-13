@@ -45,7 +45,7 @@ server.registerTool(
   {
     title: "Check what a screen reader announces",
     description:
-      'Opens the page, runs the steps a user would take (fill a field, click Apply, ask a chat a question), and records what a screen reader announces. Returns a verdict for the expected message: "Heard", "Heard in fragments", "At risk", "Partly heard" or "Not heard", plus every announcement with the rule that flagged it. engine "rules" runs anywhere and models real VoiceOver (5 of 6 match in calibration). engine "voiceover" drives real VoiceOver and needs a Mac.',
+      'Opens the page, runs the steps a user would take (fill a field, click Apply, ask a chat a question), and records what a screen reader announces. Returns a verdict for the expected message: "Heard", "Heard in fragments", "At risk", "Partly heard" or "Not heard", or "Not reached" when a step could not run (then nothing about the page is known), plus every announcement with the rule that flagged it. engine "rules" runs anywhere and models real VoiceOver (5 of 6 match in calibration). engine "voiceover" drives real VoiceOver and needs a Mac.',
     inputSchema: {
       url: z.string(),
       steps: z.array(Step).describe("What the user does, in order"),
@@ -62,6 +62,14 @@ server.registerTool(
   async (args) => {
     const r = await checkAnnouncements(args);
     // Keep the agent's view short: verdict first, then the evidence
+    if (!r.reached) {
+      return asText([
+        `Verdict: Not reached  (${r.engine} engine, ${r.browser})`,
+        r.reason,
+        "Steps:", ...r.stepsRun.map((l) => `  ${l}`),
+        r.note,
+      ].join("\n"));
+    }
     const lines = [
       `Verdict: ${r.verdict}  (coverage ${r.coverage}; ${r.engine} engine, ${r.browser})`,
       `Expected: "${r.expectedText}"`,
@@ -72,6 +80,7 @@ server.registerTool(
       ...(r.announcements.length
         ? r.announcements.map((e) => `  ${String(e.t).padStart(5)} ms  ${e.status.padEnd(9)} ${e.rule ? e.rule + " " : ""}"${e.text}"${e.why ? `\n            why: ${e.why}` : ""}`)
         : ["  (none)"]),
+      "Steps that reached this state:", ...r.stepsRun.map((l) => `  ${l}`),
       r.note,
     ].filter(Boolean);
     return asText(lines.join("\n"));
@@ -97,6 +106,9 @@ server.registerTool(
         "- Keep the visible text where it is (sighted users still need it). The announcer is an extra, hidden channel.",
         "- Don't announce streamed text word by word or sentence by sentence.",
         "- Don't create a new role=alert with the text already inside it; that's unreliable (rule R2).",
+        "- R6 (focus lost): move focus to something nearby before removing the focused element, then announce what changed.",
+        "- R7 (unused announcer): if the page already has an empty live region, send the message there.",
+        "- R8 (error not tied to its field): add the error's id to the field's aria-describedby and set aria-invalid=\"true\".",
       ].join("\n")
     )
 );
