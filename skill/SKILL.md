@@ -39,6 +39,14 @@ Write down the verdict. Only "Heard" passes.
 - Keep the visible text where it is.
 - Don't create a new `role="alert"` with text already inside it. Don't announce
   streamed text word by word or sentence by sentence.
+- Fix any "issue" lines too:
+  - R6 (focus lost): before removing the focused element, move focus to
+    something nearby (the next item, or the list's heading with
+    `tabindex="-1"`), then announce what changed.
+  - R7 (unused announcer): the page already has an empty live region. Send the
+    message there instead of adding a second announcer.
+  - R8 (error not tied to its field): add the error's id to the field's
+    `aria-describedby` and set `aria-invalid="true"` on the field.
 - Make the smallest change that works. Don't restyle or restructure the page.
 
 ## 4. Check again (after)
@@ -49,7 +57,7 @@ Run the same `check_announcements` calls. Every fixed moment must now be
 ## 5. Report
 
 A short table: action, expected message, verdict before, verdict after, and the
-rule that explained each failure (R1 to R5). Then one line:
+rule that explained each failure (R1 to R8). Then one line:
 
 > Checked with the rules engine, which matched real VoiceOver on 5 of 6
 > calibration cases. Confirm with a real screen reader before release

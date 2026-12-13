@@ -43,13 +43,21 @@ confirming fixes with a real screen reader, and every disagreement becomes a new
 | R3 | Text replaced again within 150 ms drops the earlier message | Last sentence lost |
 | R4 | Messages in the first second after pressing Enter in a field are at risk (VoiceOver is reading back what you typed) | First sentence lost |
 | R5 | Text added a few words at a time is read in fragments | Streaming chat as a live log |
+| R6 | Focus lost: the focused element is removed and focus falls to the page, so VoiceOver reads only the page title | Removing a cart item |
+| R7 | Unused announcer: an empty live region was ready the whole time, but the message appeared somewhere else | Discount error on a store that already had a status region |
+| R8 | Error not tied to its field: no field points to the error with `aria-describedby` or `aria-errormessage`, so going back to the field gives no reason | A new `role="alert"` added under a form |
+
+R1 to R5 come from the six-chat calibration above. R6 to R8 come from auditing two
+large retailers' checkouts with VoiceOver, and aren't part of that calibration yet.
+They're reported as "issue" lines: they don't change a message's verdict, they
+explain it and say what to fix.
 
 ## Try it
 
 ```bash
 npm install
 npm run setup          # downloads the browsers Playwright uses
-npm test               # 7 test pages, expected verdicts
+npm test               # 9 checks on 3 test pages: verdicts and R6 to R8 issues
 npm run calibrate      # rules engine vs. the real VoiceOver results
 npm run demo           # what a screen reader hears on the demo checkout
 ```
@@ -158,7 +166,7 @@ lib/journey.mjs       add announcement checks to an existing Playwright journey
 examples/journey.mjs  a checkout journey using it
 fix/                  the Clearly announcer (JS and React)
 skill/SKILL.md        the fix-announcements skill
-pages/                test pages: a chat built 6 ways, a checkout built 3 ways
+pages/                test pages: a chat built 6 ways, a checkout built 3 ways, a cart built 2 ways
 demo/                 the checkout an agent fixes
 calibrate.mjs         compares the rules engine with real VoiceOver results
 ```

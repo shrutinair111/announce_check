@@ -97,6 +97,9 @@ server.registerTool(
         "- Keep the visible text where it is (sighted users still need it). The announcer is an extra, hidden channel.",
         "- Don't announce streamed text word by word or sentence by sentence.",
         "- Don't create a new role=alert with the text already inside it; that's unreliable (rule R2).",
+        "- R6 (focus lost): move focus to something nearby before removing the focused element, then announce what changed.",
+        "- R7 (unused announcer): if the page already has an empty live region, send the message there.",
+        "- R8 (error not tied to its field): add the error's id to the field's aria-describedby and set aria-invalid=\"true\".",
       ].join("\n")
     )
 );
